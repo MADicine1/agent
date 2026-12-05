@@ -4,7 +4,7 @@
  * 改动页面结构或样式后，把下面的 VERSION 加一（v1.0.1、v1.0.2…），用户下次打开就会自动拿到新版。
  */
 
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.0.1';
 const CACHE = 'tasks-wall-' + VERSION;
 const OFFLINE_URL = './index.html';
 

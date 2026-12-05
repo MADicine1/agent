@@ -355,6 +355,51 @@
   }
   .ghost-btn:hover { color: var(--text); border-color: var(--muted); }
 
+  /* ——— 添加到桌面：入口条 + 说明面板 ——— */
+  .install-bar {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--accent-soft); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px 8px 8px 12px; margin: 0 0 14px;
+  }
+  .install-bar[hidden] { display: none; }
+  .install-bar .ib-ico { flex-shrink: 0; display: inline-flex; color: var(--accent); }
+  .install-bar .ib-txt { flex: 1; min-width: 0; line-height: 1.45; }
+  .install-bar .ib-txt b { display: block; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+  .install-bar .ib-txt span { font-size: 11.5px; color: var(--text-soft); }
+  .install-bar .ib-go {
+    flex-shrink: 0; border: 0; border-radius: 9px; padding: 7px 13px;
+    background: var(--accent); color: #fff; font-size: 12.5px; cursor: pointer;
+  }
+  .install-bar .ib-x {
+    flex-shrink: 0; width: 22px; height: 22px; border: 0; background: none; padding: 0;
+    color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer;
+  }
+
+  .tip-mask {
+    position: fixed; inset: 0; background: rgba(24, 20, 16, .42);
+    display: none; align-items: flex-end; justify-content: center; z-index: 95;
+  }
+  .tip-mask.on { display: flex; }
+  .tip-box {
+    width: 100%; max-width: 460px;
+    background: var(--surface); color: var(--text);
+    border-radius: 18px 18px 0 0;
+    padding: 20px 20px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .2);
+    animation: tipUp .22s ease;
+  }
+  @keyframes tipUp { from { transform: translateY(16px); opacity: .5 } to { transform: none; opacity: 1 } }
+  .tip-box h3 { margin: 0 0 3px; font-size: 16px; font-weight: 600; }
+  .tip-box .sub { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+  .tip-box ol { margin: 0 0 14px; padding-left: 19px; font-size: 14px; line-height: 1.7; }
+  .tip-box ol li { margin: 5px 0; }
+  .tip-box .fine { margin: 0 0 16px; font-size: 11.5px; line-height: 1.65; color: var(--muted); }
+  .tip-box .primary-btn { width: 100%; padding: 10px 0; }
+  @media (min-width: 720px) {
+    .tip-mask { align-items: center; }
+    .tip-box { border-radius: 18px; }
+  }
+
   .toast {
     position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 14px);
     background: var(--text); color: var(--bg); font-size: 13px;
@@ -413,6 +458,18 @@
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
   </header>
+
+  <div class="install-bar" id="installBar" hidden>
+    <span class="ib-ico">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="3.5"/><path d="M12 7v6"/><path d="M9 10.2l3 3 3-3"/><path d="M9.5 17.2h5"/></svg>
+    </span>
+    <div class="ib-txt">
+      <b>把任务墙放到桌面</b>
+      <span>一次就好，以后点图标直接进</span>
+    </div>
+    <button class="ib-go" id="installBarBtn">去添加</button>
+    <button class="ib-x" id="installBarClose" aria-label="关闭">×</button>
+  </div>
 
   <section class="stats" id="stats"></section>
 
@@ -505,6 +562,16 @@
     </div>
   </div>
 </aside>
+
+<div class="tip-mask" id="tipMask">
+  <div class="tip-box">
+    <h3>添加到桌面</h3>
+    <p class="sub" id="tipSub"></p>
+    <ol id="tipSteps"></ol>
+    <p class="fine" id="tipFine"></p>
+    <button class="primary-btn" id="tipOk">知道了</button>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -1288,7 +1355,11 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeDrawer();
+    if (e.key === 'Escape') {
+      closeDrawer();
+      var tip = $('tipMask');
+      if (tip) tip.classList.remove('on');
+    }
   });
 
   /* ——— PWA：注册 Service Worker + 安装到桌面 ——— */
@@ -1322,39 +1393,93 @@
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       deferred = e;
-      if (!standalone) installBtn.hidden = false;
     });
 
-    if (installBtn) {
-      installBtn.addEventListener('click', function () {
-        if (!deferred) { toast('用浏览器菜单里的「添加到主屏幕」也可以'); return; }
+    /* 说明面板：不同浏览器「添加到桌面」的入口位置不一样 */
+    var GUIDES = {
+      quark: ['点右下角「≡」菜单', '在「工具箱」或「更多」里找「添加到桌面」', '确认后，桌面就出现「任务墙」图标'],
+      chrome: ['点右上角「⋮」', '选「添加到主屏幕」', '确认后桌面就有图标了'],
+      edge: ['点底部「…」菜单', '选「添加到手机」', '确认即可'],
+      safari: ['点底部「分享」按钮（方框里一支向上箭头）', '往下滑，选「添加到主屏幕」', '名字写「任务墙」，再点右上角「添加」'],
+      uc: ['点右下角菜单按钮', '找「添加到桌面」', '确认即可'],
+      qq: ['点底部「≡」菜单', '选「添加到桌面」', '确认即可'],
+      wechat: ['点右上角「…」', '先选「在浏览器中打开」', '再用浏览器菜单「添加到桌面」'],
+      desktop: ['地址栏右端若有「安装」小图标，直接点它', '没有就问号左边的「…」→「应用」→「将此站点安装为应用」', '装好后从桌面 / 开始菜单启动，独立窗口，没有地址栏'],
+      other: ['打开浏览器的菜单', '找「添加到桌面」或「添加到主屏幕」', '确认即可']
+    };
+    var NAMES = { quark: '夸克', chrome: 'Chrome', edge: 'Edge', safari: 'Safari', uc: 'UC', qq: 'QQ 浏览器', wechat: '微信', desktop: '电脑浏览器' };
+
+    function detect() {
+      var s = navigator.userAgent || '';
+      var mobile = /Mobile|Android|iPhone|iPad|iPod/i.test(s) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!mobile) return 'desktop';
+      if (/Quark/i.test(s)) return 'quark';
+      if (/MicroMessenger/i.test(s)) return 'wechat';
+      if (/EdgiOS|EdgA/i.test(s)) return 'edge';
+      if (/CriOS|Chrome/i.test(s)) return 'chrome';
+      if (/UCBrowser|UBrowser/i.test(s)) return 'uc';
+      if (/MQQBrowser|QQBrowser/i.test(s)) return 'qq';
+      if (/Safari/.test(s)) return 'safari';
+      return 'other';
+    }
+
+    function openGuide() {
+      var key = detect();
+      var steps = GUIDES[key] || GUIDES.other;
+      $('tipSteps').innerHTML = steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+      $('tipSub').textContent = key === 'wechat'
+        ? '在微信里加不了，得先换到浏览器'
+        : key === 'desktop'
+          ? '在电脑上也能装成独立窗口：'
+          : (NAMES[key] ? NAMES[key] + '里的位置是这样：' : '一般在这个位置：');
+      $('tipFine').textContent = window.isSecureContext
+        ? '加好之后从桌面点开是全屏的，没有地址栏，跟 App 一样。'
+        : '这个网址是 http 开头，浏览器不让网页做「真安装」，所以桌面图标是快捷方式——点开还是在浏览器里，但能直达任务墙。想要全屏、断网也能看，得换成 https 地址。';
+      $('tipMask').classList.add('on');
+    }
+
+    function hideInstallUi() {
+      installBtn.hidden = true;
+      $('installBar').hidden = true;
+    }
+
+    function askInstall() {
+      if (deferred) {
         deferred.prompt();
         deferred.userChoice.then(function (r) {
           if (r && r.outcome === 'accepted') {
-            installBtn.hidden = true;
+            hideInstallUi();
             toast('装好了，去桌面找它');
           }
           deferred = null;
         });
+        return;
+      }
+      openGuide();
+    }
+
+    if (!standalone) {
+      installBtn.hidden = false;
+      if (!localStorage.getItem('tasks_install_dismissed')) $('installBar').hidden = false;
+      installBtn.addEventListener('click', askInstall);
+      $('installBarBtn').addEventListener('click', askInstall);
+      $('installBarClose').addEventListener('click', function () {
+        $('installBar').hidden = true;
+        localStorage.setItem('tasks_install_dismissed', '1');
       });
     }
 
+    $('tipOk').addEventListener('click', function () { $('tipMask').classList.remove('on'); });
+    $('tipMask').addEventListener('click', function (e) {
+      if (e.target === this) this.classList.remove('on');
+    });
+
     window.addEventListener('appinstalled', function () {
-      installBtn.hidden = true;
+      hideInstallUi();
       deferred = null;
       toast('装好了，去桌面找它');
     });
-
-    // iPhone / iPad 没有自动安装入口，提示一次手势路径
-    var ua = navigator.userAgent || '';
-    var isIOS = /iPad|iPhone|iPod/.test(ua) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (isIOS && !standalone && !localStorage.getItem('tasks_ios_tip')) {
-      setTimeout(function () {
-        toast('点底部「分享」→「添加到主屏幕」，就能当 App 用');
-        localStorage.setItem('tasks_ios_tip', '1');
-      }, 2600);
-    }
 
     // manifest 里的「加一件事」快捷方式
     if (/[?&]action=new(&|$)/.test(location.search)) {

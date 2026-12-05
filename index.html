@@ -631,6 +631,42 @@
     return Promise.reject(new Error('未知操作'));
   }
 
+  function b64ToUtf8(s) {
+    var b = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    var bin = atob(b);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  function importFromHash() {
+    var m = /(?:^#|&)add=([^&]+)/.exec(location.hash || '');
+    if (!m) return false;
+    var arr;
+    try {
+      arr = JSON.parse(b64ToUtf8(m[1]));
+    } catch (e) {
+      toast('链接格式不对');
+      return false;
+    }
+    if (!Array.isArray(arr) || !arr.length) return false;
+
+    var list = readStore();
+    arr.forEach(function (t) {
+      var item = applyPatch(
+        { id: uid(), createdAt: Date.now(), done: false, doneAt: null, kind: 'main', subtasks: [] },
+        t
+      );
+      if (t.title) item.title = String(t.title).slice(0, 200);
+      list.push(item);
+    });
+    writeStore(list);
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(function () { toast('已从链接导入 ' + arr.length + ' 条任务'); }, 300);
+    return true;
+  }
+
   function exportData() {
     var payload = { version: 1, exportedAt: new Date().toISOString(), tasks: readStore() };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1264,9 +1300,8 @@
     if (e.key === 'Escape') closeDrawer();
   });
 
-  if (true) {
-    load();
-  }
+  importFromHash();
+  load();
 })();
 </script>
 </body>

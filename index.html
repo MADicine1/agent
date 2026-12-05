@@ -385,9 +385,13 @@
       <button class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换主题">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
-      <button class="icon-btn" id="logoutBtn" title="退出" aria-label="退出" style="display:none">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M15 17l5-5-5-5M20 12H9M12 4H5v16h7"/></svg>
+      <button class="icon-btn" id="exportBtn" title="导出备份" aria-label="导出备份">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
       </button>
+      <button class="icon-btn" id="importBtn" title="导入备份" aria-label="导入备份">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+      </button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
   </header>
 
@@ -497,7 +501,7 @@
 <script>
 (function () {
   var state = {
-    token: localStorage.getItem('tasks_token') || '',
+    token: 'local',
     tasks: [],
     q: '',
     pri: '',
@@ -519,27 +523,144 @@
     t._timer = setTimeout(function () { t.classList.remove('on'); }, 1800);
   }
 
+  var LS_KEY = 'tasks_wall_v1';
+
+  function readStore() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeStore(list) {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      toast('保存失败：浏览器存储空间不足');
+      return false;
+    }
+  }
+
+  function uid() {
+    return Date.now().toString(16).slice(-6) + Math.random().toString(16).slice(2, 8);
+  }
+
+  function applyPatch(base, body) {
+    var t = Object.assign({}, base);
+    if (body.kind !== undefined) t.kind = body.kind === 'side' ? 'side' : 'main';
+    if (body.title !== undefined) t.title = String(body.title).slice(0, 200);
+    if (body.note !== undefined) t.note = String(body.note).slice(0, 4000);
+    if (body.priority !== undefined) {
+      t.priority = ['high', 'med', 'low'].indexOf(body.priority) > -1 ? body.priority : 'med';
+    }
+    if (body.tags !== undefined) {
+      t.tags = (Array.isArray(body.tags) ? body.tags : String(body.tags).split(/[,，\s]+/))
+        .map(function (x) { return String(x).replace(/^#/, '').trim(); })
+        .filter(Boolean).slice(0, 6);
+    }
+    if (body.due !== undefined) {
+      var d = String(body.due || '').trim();
+      t.due = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+    }
+    if (body.subtasks !== undefined && Array.isArray(body.subtasks)) {
+      t.subtasks = body.subtasks.slice(0, 30).map(function (s) {
+        return { id: s.id || uid(), text: String(s.text || '').slice(0, 200), done: !!s.done };
+      });
+    }
+    if (body.done !== undefined) {
+      var next = !!body.done;
+      if (next !== t.done) t.doneAt = next ? Date.now() : null;
+      t.done = next;
+    }
+    t.updatedAt = Date.now();
+    return t;
+  }
+
   function api(path, opts) {
     opts = opts || {};
-    var headers = opts.headers || {};
-    headers['Content-Type'] = 'application/json';
-    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
-    return fetch(path, {
-      method: opts.method || 'GET',
-      headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
-    }).then(function (r) {
-      if (r.status === 401) {
-        state.token = '';
-        localStorage.removeItem('tasks_token');
-        showLogin();
-        throw new Error('需要登录');
+    var method = (opts.method || 'GET').toUpperCase();
+    var body = opts.body || {};
+    var list = readStore();
+
+    if (path === 'api/login') return Promise.resolve({ token: 'local' });
+    if (path === 'api/logout') return Promise.resolve({ ok: true });
+    if (path === 'api/me') return Promise.resolve({ authed: true });
+
+    if (path === 'api/tasks' && method === 'GET') {
+      return Promise.resolve({ tasks: list });
+    }
+
+    if (path === 'api/tasks' && method === 'POST') {
+      if (!String(body.title || '').trim()) return Promise.reject(new Error('标题不能为空'));
+      var fresh = applyPatch(
+        { id: uid(), createdAt: Date.now(), done: false, doneAt: null, kind: 'main', subtasks: [] },
+        body
+      );
+      fresh.title = String(body.title).trim().slice(0, 200);
+      list.push(fresh);
+      writeStore(list);
+      return Promise.resolve({ task: fresh });
+    }
+
+    if (path.indexOf('api/tasks/') === 0) {
+      var id = path.slice('api/tasks/'.length);
+      var idx = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === id) { idx = i; break; }
       }
-      return r.json().catch(function () { return {}; }).then(function (data) {
-        if (!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
-        return data;
-      });
-    });
+      if (idx === -1) return Promise.reject(new Error('任务不存在'));
+
+      if (method === 'DELETE') {
+        list.splice(idx, 1);
+        writeStore(list);
+        return Promise.resolve({ ok: true });
+      }
+
+      var updated = applyPatch(list[idx], body);
+      if (!updated.title || !String(updated.title).trim()) updated.title = list[idx].title;
+      list[idx] = updated;
+      writeStore(list);
+      return Promise.resolve({ task: updated });
+    }
+
+    return Promise.reject(new Error('未知操作'));
+  }
+
+  function exportData() {
+    var payload = { version: 1, exportedAt: new Date().toISOString(), tasks: readStore() };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'tasks-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('已导出备份文件');
+  }
+
+  function importData(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(String(reader.result));
+        var arr = Array.isArray(parsed) ? parsed : parsed.tasks;
+        if (!Array.isArray(arr)) throw new Error('文件格式不对');
+        if (!confirm('将导入 ' + arr.length + ' 条任务，并覆盖当前全部数据。确定吗？')) return;
+        writeStore(arr.map(function (t) { return Object.assign({ kind: 'main' }, t); }));
+        load();
+        toast('已导入 ' + arr.length + ' 条任务');
+      } catch (e) {
+        toast('导入失败：' + e.message);
+      }
+    };
+    reader.readAsText(file);
   }
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -911,8 +1032,6 @@
   }
 
   function showLogin() {
-    $('loginMask').classList.add('on');
-    setTimeout(function () { $('pwdInput').focus(); }, 60);
   }
 
   function doLogin() {
@@ -1116,12 +1235,11 @@
   $('loginBtn').addEventListener('click', doLogin);
   $('pwdInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
 
-  $('logoutBtn').addEventListener('click', function () {
-    api('api/logout', { method: 'POST' }).catch(function () {});
-    state.token = '';
-    localStorage.removeItem('tasks_token');
-    $('logoutBtn').style.display = 'none';
-    showLogin();
+  $('exportBtn').addEventListener('click', exportData);
+  $('importBtn').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    if (this.files && this.files[0]) importData(this.files[0]);
+    this.value = '';
   });
 
   function applyTheme(t) {
@@ -1146,11 +1264,8 @@
     if (e.key === 'Escape') closeDrawer();
   });
 
-  if (state.token) {
-    $('logoutBtn').style.display = 'inline-flex';
+  if (true) {
     load();
-  } else {
-    showLogin();
   }
 })();
 </script>

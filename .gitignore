@@ -21,3 +21,10 @@ Thumbs.db
 .c1/
 .s[0-9]*/
 .t[0-9]*/
+
+# 旧的服务器版本与本地工具（不参与静态站点发布）
+tasks/
+moments/
+deploy/
+_seed.html
+_test.html

@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>任务墙</title>
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --surface: #ffffff;
+    --text: #23211e;
+    --text-soft: #6d6862;
+    --muted: #9a948c;
+    --line: #ebe6de;
+    --accent: #b9663a;
+    --accent-soft: #f6ece5;
+    --high: #b3402a;
+    --high-bg: #fbe2da;
+    --med: #96660f;
+    --med-bg: #faeed2;
+    --low: #2b6a5c;
+    --low-bg: #dff0ea;
+    --radius: 14px;
+  }
+  html[data-theme="dark"] {
+    --bg: #151412;
+    --surface: #1d1b18;
+    --text: #ece8e1;
+    --text-soft: #a8a29a;
+    --muted: #7d7770;
+    --line: #2c2924;
+    --accent: #e09363;
+    --accent-soft: #2a211b;
+    --high: #e0826c;
+    --high-bg: #2a1d19;
+    --med: #d9a75a;
+    --med-bg: #2a2318;
+    --low: #6fb3a3;
+    --low-bg: #182420;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    transition: background .25s ease, color .25s ease;
+  }
+  button { font: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px 140px; }
+
+  header.top {
+    padding: 48px 0 22px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  }
+  .brand h1 { margin: 0; font-size: 25px; font-weight: 600; letter-spacing: .14em; }
+  .brand p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .tools { display: flex; gap: 6px; flex-shrink: 0; padding-top: 4px; }
+  .icon-btn {
+    width: 34px; height: 34px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); background: transparent; border-radius: 50%;
+    color: var(--text-soft); cursor: pointer; transition: all .18s ease; padding: 0;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--muted); }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  .stats { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 16px; min-width: 104px;
+  }
+  .stat .k { font-size: 11.5px; color: var(--muted); letter-spacing: .06em; }
+  .stat .v { font-size: 20px; font-weight: 600; margin-top: 2px; }
+  .stat .v small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+
+  .quickadd {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 4px 6px 4px 16px;
+    margin-bottom: 18px;
+    transition: border-color .2s ease;
+  }
+  .quickadd:focus-within { border-color: var(--muted); }
+  .quickadd input {
+    flex: 1; border: 0; outline: 0; background: transparent;
+    color: var(--text); font: inherit; font-size: 14.5px; padding: 11px 0;
+  }
+  .quickadd input::placeholder { color: var(--muted); }
+  .quickadd .primary-btn { flex-shrink: 0; }
+
+  .primary-btn {
+    border: 0; cursor: pointer; background: var(--accent); color: #fff;
+    font-size: 13.5px; padding: 8px 18px; border-radius: 999px;
+    transition: opacity .16s ease;
+  }
+  .primary-btn:disabled { opacity: .4; cursor: default; }
+
+  .filters { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .search {
+    display: flex; align-items: center; gap: 7px;
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 14px; background: var(--surface);
+  }
+  .search svg { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; }
+  .search input {
+    border: 0; outline: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 13px; width: 130px;
+  }
+  .search input::placeholder { color: var(--muted); }
+  .seg { display: flex; gap: 4px; }
+  .seg button {
+    border: 1px solid var(--line); background: var(--surface); color: var(--text-soft);
+    font-size: 12.5px; padding: 5px 13px; border-radius: 999px; cursor: pointer;
+    transition: all .16s ease;
+  }
+  .seg button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .tagbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tagbar button {
+    border: 1px solid var(--line); background: transparent; color: var(--text-soft);
+    font-size: 12px; padding: 3px 11px; border-radius: 999px; cursor: pointer;
+  }
+  .tagbar button.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+  .wall { position: relative; }
+
+  .task {
+    position: absolute; top: 0; left: 0;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    padding: 13px 15px 14px;
+    cursor: pointer;
+    transition: border-color .18s ease, opacity .2s ease;
+    overflow: hidden;
+  }
+  .task:hover { border-color: var(--muted); }
+  .task.p-high { background: var(--high-bg); border-color: color-mix(in srgb, var(--high) 26%, var(--line)); }
+  .task.p-med { background: var(--med-bg); border-color: color-mix(in srgb, var(--med) 24%, var(--line)); }
+  .task.p-low { background: var(--low-bg); border-color: color-mix(in srgb, var(--low) 24%, var(--line)); }
+  .task.is-done { opacity: .5; }
+
+  .task-top { display: flex; gap: 9px; align-items: flex-start; }
+  .check {
+    width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px;
+    border-radius: 50%; border: 1.5px solid var(--muted);
+    background: transparent; cursor: pointer; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: all .16s ease;
+  }
+  .check:hover { border-color: var(--text); }
+  .check svg { width: 10px; height: 10px; opacity: 0; transition: opacity .16s ease; }
+  .check.on { background: var(--text); border-color: var(--text); }
+  .check.on svg { opacity: 1; }
+  .task.is-done .check { background: var(--muted); border-color: var(--muted); }
+  .task.is-done .check svg { opacity: 1; }
+
+  .task-title {
+    font-size: 14px; line-height: 1.55; word-break: break-word;
+    flex: 1;
+  }
+  .task.is-done .task-title { text-decoration: line-through; color: var(--text-soft); }
+
+  .task-prog { margin-top: 10px; }
+  .task-prog .bar {
+    height: 3px; background: color-mix(in srgb, var(--text) 12%, transparent);
+    border-radius: 2px; overflow: hidden;
+  }
+  .task-prog .bar i { display: block; height: 3px; background: var(--text); opacity: .55; border-radius: 2px; }
+  .task-prog .num { font-size: 11px; color: var(--text-soft); margin-top: 5px; }
+
+  .task-subs { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .task-subs.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; }
+  .task-subs .sl {
+    font-size: 12.5px; color: var(--text-soft);
+    display: flex; gap: 8px; align-items: center; line-height: 1.4;
+  }
+  .task-subs .sl i {
+    width: 9px; height: 9px; border-radius: 50%;
+    border: 1.2px solid currentColor; flex-shrink: 0; display: inline-block;
+  }
+  .task-subs .sl.done { color: var(--muted); }
+  .task-subs .sl.done span { text-decoration: line-through; }
+  .task-subs .sl.done i { background: currentColor; }
+  .task-subs .more { font-size: 11px; color: var(--muted); padding-left: 17px; }
+
+  .task-meta {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    margin-top: 10px; font-size: 11px; color: var(--text-soft);
+  }
+  .task-meta .t {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    padding: 1px 8px; border-radius: 999px;
+  }
+  .task-meta .due.is-over { color: var(--high); font-weight: 500; }
+
+  .wall-empty {
+    text-align: center; color: var(--muted); font-size: 14px; padding: 90px 0;
+  }
+
+  .done-toggle {
+    text-align: center; margin-top: 26px;
+  }
+  .done-toggle button {
+    border: 1px solid var(--line); background: transparent; color: var(--text-soft);
+    font-size: 12.5px; padding: 7px 18px; border-radius: 999px; cursor: pointer;
+  }
+  .done-toggle button:hover { color: var(--text); border-color: var(--muted); }
+
+  .side-section { margin-top: 48px; }
+  .side-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .side-head h2 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .08em; }
+  .side-head span { font-size: 12px; color: var(--muted); }
+  .side-grid { display: flex; flex-wrap: wrap; gap: 9px; }
+  .side-card {
+    display: inline-flex; align-items: center; gap: 9px;
+    border: 1px dashed color-mix(in srgb, var(--muted) 55%, var(--line));
+    border-radius: 11px;
+    padding: 8px 14px 8px 11px;
+    cursor: pointer; background: transparent;
+    transition: all .18s ease; max-width: 100%;
+  }
+  .side-card:hover { border-style: solid; border-color: var(--muted); background: var(--surface); }
+  .side-card .check { width: 15px; height: 15px; margin-top: 0; }
+  .side-card .st { font-size: 13.5px; color: var(--text-soft); }
+  .side-card:hover .st { color: var(--text); }
+  .side-card.is-done { opacity: .45; }
+  .side-card.is-done .st { text-decoration: line-through; }
+  .side-card.is-done:hover { opacity: .8; }
+  .side-redo {
+    border: 0; background: transparent; color: var(--muted);
+    font-size: 11.5px; cursor: pointer; padding: 0 0 0 2px;
+    border-left: 1px solid var(--line); margin-left: 2px; padding-left: 8px;
+  }
+  .side-redo:hover { color: var(--accent); }
+  .side-done-wrap { margin-top: 20px; }
+  .side-done-label { font-size: 11.5px; color: var(--muted); letter-spacing: .08em; margin-bottom: 9px; }
+  .side-empty { font-size: 13px; color: var(--muted); padding: 2px 0; }
+  .side-empty .sug { display: flex; gap: 7px; margin-top: 11px; flex-wrap: wrap; }
+  .side-empty .sug button {
+    border: 1px solid var(--line); background: var(--surface); color: var(--text-soft);
+    font-size: 12.5px; padding: 4px 13px; border-radius: 999px; cursor: pointer;
+    transition: all .16s ease;
+  }
+  .side-empty .sug button:hover { border-color: var(--muted); color: var(--text); }
+  .kindseg { display: flex; gap: 3px; background: var(--bg); border-radius: 999px; padding: 3px; flex-shrink: 0; }
+  .kindseg button {
+    border: 0; background: transparent; color: var(--muted);
+    font-size: 12.5px; padding: 4px 12px; border-radius: 999px;
+    cursor: pointer; transition: all .16s ease;
+  }
+  .kindseg button.on { background: var(--text); color: var(--bg); }
+
+  footer.foot { text-align: center; color: var(--muted); font-size: 12px; padding: 40px 0 0; letter-spacing: .06em; }
+
+  .drawer-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.32);
+    opacity: 0; pointer-events: none; transition: opacity .22s ease; z-index: 40;
+  }
+  .drawer-mask.on { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: 420px; max-width: 100vw;
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+    transform: translateX(100%);
+    transition: transform .26s cubic-bezier(.4,0,.2,1);
+    z-index: 45;
+    display: flex; flex-direction: column;
+  }
+  .drawer.on { transform: translateX(0); }
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .drawer-head .t { font-size: 13px; color: var(--muted); }
+  .drawer-body { padding: 20px; overflow-y: auto; flex: 1; }
+  .drawer-body label { display: block; font-size: 11.5px; color: var(--muted); letter-spacing: .06em; margin: 18px 0 7px; }
+  .drawer-body label:first-child { margin-top: 0; }
+  .drawer-body input[type="text"], .drawer-body input[type="date"], .drawer-body textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 9px;
+    background: var(--bg); color: var(--text); font: inherit; font-size: 14px;
+    padding: 9px 12px; outline: none; transition: border-color .16s ease;
+  }
+  .drawer-body input:focus, .drawer-body textarea:focus { border-color: var(--accent); }
+  .drawer-body textarea { resize: vertical; min-height: 76px; line-height: 1.65; }
+  .drawer-body .title-input { font-size: 16px; font-weight: 500; padding: 10px 12px; }
+
+  .pri-row { display: flex; gap: 6px; }
+  .pri-row button {
+    flex: 1; border: 1px solid var(--line); background: transparent; color: var(--text-soft);
+    font-size: 12.5px; padding: 7px 0; border-radius: 9px; cursor: pointer; transition: all .16s ease;
+  }
+  .pri-row button.on[data-p="high"] { background: var(--high-bg); color: var(--high); border-color: var(--high); }
+  .pri-row button.on[data-p="med"] { background: var(--med-bg); color: var(--med); border-color: var(--med); }
+  .pri-row button.on[data-p="low"] { background: var(--low-bg); color: var(--low); border-color: var(--low); }
+  .pri-row button.on[data-k] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+  .sub-list { display: flex; flex-direction: column; gap: 2px; }
+  .sub-row { display: flex; align-items: center; gap: 9px; padding: 5px 0; }
+  .sub-row .check { width: 15px; height: 15px; margin-top: 0; }
+  .sub-row input, .drawer-body .sub-row input[type="text"] {
+    flex: 1; border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 13.5px; outline: none; padding: 3px 0;
+    border-radius: 0;
+  }
+  .sub-row input:focus { border-bottom: 1px solid var(--line); }
+  .sub-row.done input { text-decoration: line-through; color: var(--muted); }
+  .sub-row .x {
+    border: 0; background: transparent; color: var(--muted); cursor: pointer;
+    font-size: 15px; line-height: 1; padding: 2px 4px; opacity: 0;
+  }
+  .sub-row:hover .x { opacity: 1; }
+  .sub-add {
+    display: flex; gap: 8px; align-items: center; margin-top: 8px;
+    border-top: 1px dashed var(--line); padding-top: 10px;
+  }
+  .sub-add input {
+    flex: 1; border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 13.5px; outline: none;
+  }
+  .sub-add input::placeholder { color: var(--muted); }
+
+  .drawer-foot {
+    display: flex; gap: 8px; justify-content: space-between; align-items: center;
+    padding: 14px 20px; border-top: 1px solid var(--line); flex-shrink: 0;
+  }
+  .danger-btn {
+    border: 0; background: transparent; color: var(--muted);
+    font-size: 12.5px; cursor: pointer; padding: 6px 4px;
+  }
+  .danger-btn:hover { color: var(--high); }
+  .foot-right { display: flex; gap: 8px; }
+  .ghost-btn {
+    border: 1px solid var(--line); background: transparent; color: var(--text-soft);
+    font-size: 13px; padding: 7px 16px; border-radius: 999px; cursor: pointer;
+  }
+  .ghost-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  .login-mask {
+    position: fixed; inset: 0; background: var(--bg);
+    display: none; align-items: center; justify-content: center; padding: 24px; z-index: 80;
+  }
+  .login-mask.on { display: flex; }
+  .login-box { width: 100%; max-width: 320px; text-align: center; }
+  .login-box h2 { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
+  .login-box p { font-size: 13px; color: var(--muted); margin: 0 0 20px; }
+  .login-box input {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface); color: var(--text); font: inherit; font-size: 14px;
+    padding: 11px 14px; outline: none; margin-bottom: 12px; text-align: center;
+  }
+  .login-box input:focus { border-color: var(--accent); }
+  .login-box .primary-btn { width: 100%; padding: 10px 0; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 14px);
+    background: var(--text); color: var(--bg); font-size: 13px;
+    padding: 9px 18px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: all .22s ease; z-index: 90;
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 620px) {
+    .wrap { padding: 0 16px 120px; }
+    header.top { padding: 34px 0 18px; }
+    .brand h1 { font-size: 22px; }
+    .stat { flex: 1; min-width: 0; padding: 9px 12px; }
+    .stat .v { font-size: 17px; }
+    .search input { width: 90px; }
+    .drawer { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>任务墙</h1>
+      <p>把事情摊开来看，比堆在脑子里清楚</p>
+    </div>
+    <div class="tools">
+      <button class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换主题">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon-btn" id="logoutBtn" title="退出" aria-label="退出" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M15 17l5-5-5-5M20 12H9M12 4H5v16h7"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <div class="quickadd">
+    <div class="kindseg" id="kindSeg">
+      <button data-k="main" class="on">主线</button>
+      <button data-k="side">支线</button>
+    </div>
+    <input id="quickInput" placeholder="加一件事，回车就行" autocomplete="off">
+    <button class="primary-btn" id="addBtn">添加</button>
+  </div>
+
+  <div class="filters">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="searchInput" placeholder="搜索" autocomplete="off">
+    </div>
+    <div class="seg" id="priSeg">
+      <button data-pri="" class="on">全部</button>
+      <button data-pri="high">高</button>
+      <button data-pri="med">中</button>
+      <button data-pri="low">低</button>
+    </div>
+  </div>
+  <div class="tagbar" id="tagbar"></div>
+
+  <main class="wall" id="wall"></main>
+  <div class="done-toggle" id="doneToggle"></div>
+
+  <section class="side-section" id="sideSection">
+    <div class="side-head">
+      <h2>支线任务</h2>
+      <span>不急，想做的时候挑一件</span>
+    </div>
+    <div class="side-grid" id="sideGrid"></div>
+    <div class="side-done-wrap" id="sideDoneWrap" hidden>
+      <div class="side-done-label">已做过</div>
+      <div class="side-grid" id="sideDoneGrid"></div>
+    </div>
+  </section>
+
+  <footer class="foot">— 一件一件来 —</footer>
+</div>
+
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <span class="t" id="drawerTime">任务</span>
+    <button class="icon-btn" id="closeDrawer" aria-label="关闭">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    <label>标题</label>
+    <input type="text" class="title-input" id="dTitle" placeholder="要做什么">
+
+    <label>类型</label>
+    <div class="pri-row" id="dKind">
+      <button data-k="main">主线</button>
+      <button data-k="side">支线</button>
+    </div>
+
+    <label id="dPriLabel">优先级</label>
+    <div class="pri-row" id="dPri">
+      <button data-p="high">高</button>
+      <button data-p="med">中</button>
+      <button data-p="low">低</button>
+    </div>
+
+    <label>截止日期</label>
+    <input type="date" id="dDue">
+
+    <label>标签</label>
+    <input type="text" id="dTags" placeholder="用逗号分隔，比如 工作, 家里">
+
+    <label>备注</label>
+    <textarea id="dNote" placeholder="补充说明、链接、想法…"></textarea>
+
+    <label>子任务</label>
+    <div class="sub-list" id="dSubs"></div>
+    <div class="sub-add">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" style="flex-shrink:0"><path d="M12 5v14M5 12h14"/></svg>
+      <input id="dSubAdd" placeholder="加一个步骤，回车确认">
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button class="danger-btn" id="dDelete">删除这个任务</button>
+    <div class="foot-right">
+      <button class="ghost-btn" id="dToggleDone">标记完成</button>
+    </div>
+  </div>
+</aside>
+
+<div class="login-mask" id="loginMask">
+  <div class="login-box">
+    <h2>任务墙</h2>
+    <p>输入密码进入</p>
+    <input type="password" id="pwdInput" placeholder="密码" autocomplete="current-password">
+    <button class="primary-btn" id="loginBtn">进入</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var state = {
+    token: localStorage.getItem('tasks_token') || '',
+    tasks: [],
+    q: '',
+    pri: '',
+    tag: '',
+    showDone: false,
+    kind: 'main',
+    editing: null,
+    saveTimer: null
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var wall = $('wall');
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.classList.remove('on'); }, 1800);
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = opts.headers || {};
+    headers['Content-Type'] = 'application/json';
+    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+    return fetch(path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) {
+      if (r.status === 401) {
+        state.token = '';
+        localStorage.removeItem('tasks_token');
+        showLogin();
+        throw new Error('需要登录');
+      }
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
+        return data;
+      });
+    });
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function dueLabel(due) {
+    if (!due) return '';
+    var parts = due.split('-');
+    var y = +parts[0], m = +parts[1], d = +parts[2];
+    var now = new Date();
+    var target = new Date(y, m - 1, d);
+    var base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var diff = Math.round((target - base) / 86400000);
+    if (diff === 0) return '今天';
+    if (diff === 1) return '明天';
+    if (diff === -1) return '昨天';
+    if (diff < -1) return (m) + '月' + d + '日';
+    if (diff < 7) return diff + ' 天后';
+    return (y !== now.getFullYear() ? y + '年' : '') + m + '月' + d + '日';
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  var PRI_W = { high: 0, med: 1, low: 2 };
+
+  function visibleTasks(kind) {
+    kind = kind || 'main';
+    var q = state.q.trim().toLowerCase();
+    var list = state.tasks.filter(function (t) {
+      if ((t.kind || 'main') !== kind) return false;
+      if (kind === 'main' && !state.showDone && t.done) return false;
+      if (kind === 'main' && state.pri && t.priority !== state.pri) return false;
+      if (state.tag && (t.tags || []).indexOf(state.tag) === -1) return false;
+      if (q) {
+        var hay = (t.title + ' ' + (t.note || '') + ' ' + (t.tags || []).join(' ')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    list.sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      var pa = PRI_W[a.priority] === undefined ? 1 : PRI_W[a.priority];
+      var pb = PRI_W[b.priority] === undefined ? 1 : PRI_W[b.priority];
+      if (pa !== pb) return pa - pb;
+      if (a.due && b.due && a.due !== b.due) return a.due < b.due ? -1 : 1;
+      if (a.due && !b.due) return -1;
+      if (!a.due && b.due) return 1;
+      return b.createdAt - a.createdAt;
+    });
+    return list;
+  }
+
+  function layout() {
+    var W = wall.clientWidth;
+    if (!W) return;
+    var vw = window.innerWidth;
+    var cols = vw <= 620 ? 1 : (vw <= 960 ? 2 : 3);
+    var gap = 12;
+    var colW = (W - gap * (cols - 1)) / cols;
+    var items = wall.children;
+    if (!items.length) return;
+
+    var i, el, span;
+    for (i = 0; i < items.length; i++) {
+      el = items[i];
+      span = (cols >= 2 && el.dataset.wide === '1') ? 2 : 1;
+      el.dataset.span = span;
+      el.style.width = (span === 2 ? colW * 2 + gap : colW) + 'px';
+    }
+
+    var hs = [];
+    for (i = 0; i < items.length; i++) hs.push(items[i].offsetHeight);
+
+    var colH = [];
+    for (i = 0; i < cols; i++) colH[i] = 0;
+
+    for (i = 0; i < items.length; i++) {
+      el = items[i];
+      span = Number(el.dataset.span);
+      var best = 0, top;
+      if (span === 2) {
+        var bestTop = Math.max(colH[0], colH[1]);
+        for (var c = 1; c + 1 < cols; c++) {
+          var tt = Math.max(colH[c], colH[c + 1]);
+          if (tt < bestTop) { bestTop = tt; best = c; }
+        }
+        top = bestTop;
+        colH[best] = top + hs[i] + gap;
+        colH[best + 1] = top + hs[i] + gap;
+      } else {
+        for (var k = 1; k < cols; k++) if (colH[k] < colH[best]) best = k;
+        top = colH[best];
+        colH[best] = top + hs[i] + gap;
+      }
+      el.style.left = (best * (colW + gap)) + 'px';
+      el.style.top = top + 'px';
+    }
+
+    wall.style.height = Math.max(0, Math.max.apply(null, colH) - gap) + 'px';
+  }
+
+  function renderStats() {
+    var all = state.tasks;
+    var open = all.filter(function (t) { return !t.done && (t.kind || 'main') === 'main'; }).length;
+    var sideOpen = all.filter(function (t) { return !t.done && t.kind === 'side'; }).length;
+
+    var now = new Date();
+    var monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var dow = (monday.getDay() + 6) % 7;
+    monday.setDate(monday.getDate() - dow);
+
+    var weekDone = all.filter(function (t) {
+      return t.done && t.doneAt && t.doneAt >= monday.getTime();
+    }).length;
+
+    var days = {};
+    all.forEach(function (t) {
+      if (t.done && t.doneAt) {
+        var d = new Date(t.doneAt);
+        days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = 1;
+      }
+    });
+    var cursor = new Date();
+    if (!days[todayKey()]) cursor.setDate(cursor.getDate() - 1);
+    var streak = 0;
+    while (days[cursor.getFullYear() + '-' + pad(cursor.getMonth() + 1) + '-' + pad(cursor.getDate())]) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    $('stats').innerHTML =
+      '<div class="stat"><div class="k">待办</div><div class="v">' + open + '<small>项</small></div></div>' +
+      '<div class="stat"><div class="k">支线</div><div class="v">' + sideOpen + '<small>项</small></div></div>' +
+      '<div class="stat"><div class="k">本周完成</div><div class="v">' + weekDone + '<small>项</small></div></div>' +
+      '<div class="stat"><div class="k">连续完成</div><div class="v">' + streak + '<small>天</small></div></div>';
+  }
+
+  function renderTagbar() {
+    var counts = {};
+    state.tasks.forEach(function (t) {
+      if (t.done) return;
+      (t.tags || []).forEach(function (tag) { counts[tag] = (counts[tag] || 0) + 1; });
+    });
+    var tags = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 10);
+    var bar = $('tagbar');
+    if (!tags.length) { bar.innerHTML = ''; return; }
+    bar.innerHTML = tags.map(function (t) {
+      return '<button data-tag="' + esc(t) + '"' + (state.tag === t ? ' class="on"' : '') + '>#' + esc(t) + ' ' + counts[t] + '</button>';
+    }).join('');
+  }
+
+  function cardHtml(t) {
+    var subs = t.subtasks || [];
+    var doneSubs = subs.filter(function (s) { return s.done; }).length;
+    var pct = subs.length ? Math.round(doneSubs / subs.length * 100) : 0;
+    var overdue = t.due && !t.done && t.due < todayKey();
+    var wide = subs.length >= 3 ? '1' : '0';
+
+    var h = '<article class="task p-' + (t.priority || 'med') + (t.done ? ' is-done' : '') + '" data-id="' + t.id + '" data-wide="' + wide + '">';
+    h += '<div class="task-top">';
+    h += '<button class="check' + (t.done ? ' on' : '') + '" data-act="toggle" aria-label="完成">';
+    h += '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>';
+    h += '</button>';
+    h += '<div class="task-title">' + esc(t.title) + '</div>';
+    h += '</div>';
+
+    if (subs.length && wide === '1') {
+      h += '<div class="task-subs' + (subs.length >= 2 ? ' two' : '') + '">';
+      subs.slice(0, 4).forEach(function (s) {
+        h += '<div class="sl' + (s.done ? ' done' : '') + '"><i></i><span>' + esc(s.text) + '</span></div>';
+      });
+      if (subs.length > 4) h += '<div class="more">还有 ' + (subs.length - 4) + ' 步</div>';
+      h += '</div>';
+      h += '<div class="task-meta" style="margin-top:9px"><span class="t">' + doneSubs + ' / ' + subs.length + ' 步</span></div>';
+    } else if (subs.length) {
+      h += '<div class="task-prog"><div class="bar"><i style="width:' + pct + '%"></i></div>';
+      h += '<div class="num">' + doneSubs + ' / ' + subs.length + ' 步</div></div>';
+    }
+
+    var meta = '';
+    if (t.due) {
+      meta += '<span class="due' + (overdue ? ' is-over' : '') + '">' + dueLabel(t.due) + '</span>';
+    }
+    (t.tags || []).forEach(function (tag) {
+      meta += '<span class="t">#' + esc(tag) + '</span>';
+    });
+    if (meta) h += '<div class="task-meta">' + meta + '</div>';
+
+    h += '</article>';
+    return h;
+  }
+
+  function sideCardHtml(t) {
+    var h = '<div class="side-card' + (t.done ? ' is-done' : '') + '" data-id="' + t.id + '">';
+    h += '<button class="check' + (t.done ? ' on' : '') + '" data-act="toggle" aria-label="完成">';
+    h += '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>';
+    h += '</button>';
+    h += '<span class="st">' + esc(t.title) + '</span>';
+    if (t.done) h += '<button class="side-redo" data-act="redo">再来一次</button>';
+    h += '</div>';
+    return h;
+  }
+
+  function renderSide() {
+    var all = visibleTasks('side');
+    var open = all.filter(function (t) { return !t.done; });
+    var done = all.filter(function (t) { return t.done; });
+
+    $('sideGrid').innerHTML = open.length
+      ? open.map(sideCardHtml).join('')
+      : '<div class="side-empty">' +
+        (state.q || state.tag
+          ? '没有匹配的支线'
+          : '还没有支线。放几件想做但不必非做不可的小事进来：' +
+            '<div class="sug">' +
+            ['读几页书', '出去走走', '听一张完整的专辑', '整理一下旧照片']
+              .map(function (s) { return '<button data-sug="' + s + '">' + s + '</button>'; })
+              .join('') +
+            '</div>') +
+        '</div>';
+
+    if (done.length) {
+      $('sideDoneWrap').hidden = false;
+      $('sideDoneGrid').innerHTML = done.map(sideCardHtml).join('');
+    } else {
+      $('sideDoneWrap').hidden = true;
+      $('sideDoneGrid').innerHTML = '';
+    }
+  }
+
+  function render() {
+    var list = visibleTasks('main');
+    if (!list.length) {
+      wall.style.height = 'auto';
+      wall.innerHTML = '<div class="wall-empty">' +
+        (state.q || state.pri || state.tag ? '没有符合条件的任务' : '还没有主线任务，在上面输入框加一条') +
+        '</div>';
+    } else {
+      wall.innerHTML = list.map(cardHtml).join('');
+      layout();
+      setTimeout(layout, 60);
+    }
+
+    var doneCount = state.tasks.filter(function (t) {
+      return t.done && (t.kind || 'main') === 'main';
+    }).length;
+    $('doneToggle').innerHTML = doneCount
+      ? '<button id="toggleDoneBtn">' + (state.showDone ? '隐藏已完成' : '显示已完成 ' + doneCount + ' 项') + '</button>'
+      : '';
+    if (doneCount) {
+      $('toggleDoneBtn').addEventListener('click', function () {
+        state.showDone = !state.showDone;
+        render();
+      });
+    }
+
+    renderSide();
+    renderStats();
+    renderTagbar();
+  }
+
+  function load() {
+    return api('api/tasks').then(function (d) {
+      state.tasks = d.tasks || [];
+      render();
+    }).catch(function (e) {
+      if (e.message !== '需要登录') toast(e.message);
+    });
+  }
+
+  function createTask(title) {
+    if (!title.trim()) return;
+    var isSide = state.kind === 'side';
+    api('api/tasks', {
+      method: 'POST',
+      body: { title: title.trim(), priority: isSide ? 'low' : 'med', kind: state.kind }
+    })
+      .then(function () {
+        $('quickInput').value = '';
+        return load();
+      })
+      .catch(function (e) { toast(e.message); });
+  }
+
+  function patch(id, body, opts) {
+    opts = opts || {};
+    return api('api/tasks/' + id, { method: 'PATCH', body: body }).then(function (d) {
+      var idx = state.tasks.findIndex(function (t) { return t.id === id; });
+      if (idx > -1) state.tasks[idx] = d.task;
+      if (!opts.silent) render();
+      return d.task;
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  function findTask(id) {
+    return state.tasks.filter(function (t) { return t.id === id; })[0];
+  }
+
+  function openDrawer(id) {
+    var t = findTask(id);
+    if (!t) return;
+    state.editing = id;
+    $('dTitle').value = t.title || '';
+    $('dDue').value = t.due || '';
+    $('dTags').value = (t.tags || []).join(', ');
+    $('dNote').value = t.note || '';
+    $('drawerTime').textContent = t.done ? '已完成' : '未完成';
+    $('dToggleDone').textContent = t.done ? '标记未完成' : '标记完成';
+
+    var seg = $('dPri').children;
+    for (var i = 0; i < seg.length; i++) {
+      seg[i].classList.toggle('on', seg[i].dataset.p === (t.priority || 'med'));
+    }
+
+    var kind = t.kind || 'main';
+    var kseg = $('dKind').children;
+    for (var j = 0; j < kseg.length; j++) {
+      kseg[j].classList.toggle('on', kseg[j].dataset.k === kind);
+    }
+    $('dPri').style.display = kind === 'side' ? 'none' : 'flex';
+    $('dPriLabel').style.display = kind === 'side' ? 'none' : 'block';
+
+    renderSubtasks(t);
+    $('drawer').classList.add('on');
+    $('drawerMask').classList.add('on');
+  }
+
+  function renderSubtasks(t) {
+    var box = $('dSubs');
+    var subs = t.subtasks || [];
+    box.innerHTML = subs.map(function (s) {
+      return '<div class="sub-row' + (s.done ? ' done' : '') + '" data-sid="' + s.id + '">' +
+        '<button class="check' + (s.done ? ' on' : '') + '" data-act="subtoggle">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>' +
+        '</button>' +
+        '<input type="text" value="' + esc(s.text) + '" data-act="subtext">' +
+        '<button class="x" data-act="subdel">×</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function closeDrawer() {
+    state.editing = null;
+    $('drawer').classList.remove('on');
+    $('drawerMask').classList.remove('on');
+    load();
+  }
+
+  function scheduleSave() {
+    if (!state.editing) return;
+    clearTimeout(state.saveTimer);
+    var id = state.editing;
+    state.saveTimer = setTimeout(function () {
+      patch(id, {
+        title: $('dTitle').value,
+        due: $('dDue').value,
+        tags: $('dTags').value,
+        note: $('dNote').value
+      }, { silent: true });
+    }, 500);
+  }
+
+  function showLogin() {
+    $('loginMask').classList.add('on');
+    setTimeout(function () { $('pwdInput').focus(); }, 60);
+  }
+
+  function doLogin() {
+    var pwd = $('pwdInput').value;
+    if (!pwd) return;
+    api('api/login', { method: 'POST', body: { password: pwd } }).then(function (r) {
+      state.token = r.token;
+      localStorage.setItem('tasks_token', r.token);
+      $('loginMask').classList.remove('on');
+      $('pwdInput').value = '';
+      $('logoutBtn').style.display = 'inline-flex';
+      load();
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  $('quickInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); createTask(this.value); }
+  });
+  $('addBtn').addEventListener('click', function () { createTask($('quickInput').value); });
+
+  $('kindSeg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    state.kind = btn.dataset.k;
+    var kids = this.children;
+    for (var i = 0; i < kids.length; i++) kids[i].classList.toggle('on', kids[i] === btn);
+    $('quickInput').placeholder = state.kind === 'side' ? '想做点什么？看书、散步…' : '加一件事，回车就行';
+    $('quickInput').focus();
+  });
+
+  function onSideClick(e) {
+    var sug = e.target.closest('[data-sug]');
+    if (sug) {
+      var prev = state.kind;
+      state.kind = 'side';
+      createTask(sug.dataset.sug);
+      state.kind = prev;
+      return;
+    }
+    var card = e.target.closest('.side-card');
+    if (!card) return;
+    var id = card.dataset.id;
+    var act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'toggle') {
+      e.stopPropagation();
+      var t = findTask(id);
+      if (!t) return;
+      patch(id, { done: !t.done });
+      return;
+    }
+    if (act && act.dataset.act === 'redo') {
+      e.stopPropagation();
+      patch(id, { done: false });
+      return;
+    }
+    openDrawer(id);
+  }
+
+  $('sideGrid').addEventListener('click', onSideClick);
+  $('sideDoneGrid').addEventListener('click', onSideClick);
+
+  $('searchInput').addEventListener('input', function () {
+    state.q = this.value;
+    render();
+  });
+
+  $('priSeg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    state.pri = btn.dataset.pri;
+    var kids = this.children;
+    for (var i = 0; i < kids.length; i++) kids[i].classList.toggle('on', kids[i] === btn);
+    render();
+  });
+
+  $('tagbar').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    state.tag = state.tag === btn.dataset.tag ? '' : btn.dataset.tag;
+    render();
+  });
+
+  wall.addEventListener('click', function (e) {
+    var card = e.target.closest('.task');
+    if (!card) return;
+    var id = card.dataset.id;
+    var act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'toggle') {
+      e.stopPropagation();
+      var t = findTask(id);
+      patch(id, { done: !t.done });
+      return;
+    }
+    openDrawer(id);
+  });
+
+  $('drawerMask').addEventListener('click', closeDrawer);
+  $('closeDrawer').addEventListener('click', closeDrawer);
+
+  ['dTitle', 'dDue', 'dTags', 'dNote'].forEach(function (fid) {
+    $(fid).addEventListener('input', scheduleSave);
+    $(fid).addEventListener('change', scheduleSave);
+  });
+
+  $('dPri').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn || !state.editing) return;
+    var kids = this.children;
+    for (var i = 0; i < kids.length; i++) kids[i].classList.toggle('on', kids[i] === btn);
+    patch(state.editing, { priority: btn.dataset.p }, { silent: true });
+    var t = findTask(state.editing);
+    if (t) t.priority = btn.dataset.p;
+  });
+
+  $('dKind').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn || !state.editing) return;
+    var kind = btn.dataset.k;
+    var kids = this.children;
+    for (var i = 0; i < kids.length; i++) kids[i].classList.toggle('on', kids[i] === btn);
+    $('dPri').style.display = kind === 'side' ? 'none' : 'flex';
+    $('dPriLabel').style.display = kind === 'side' ? 'none' : 'block';
+    patch(state.editing, { kind: kind }, { silent: true }).then(function () {
+      var t = findTask(state.editing);
+      if (t) t.kind = kind;
+      render();
+    });
+  });
+
+  $('dToggleDone').addEventListener('click', function () {
+    if (!state.editing) return;
+    var t = findTask(state.editing);
+    if (!t) return;
+    var next = !t.done;
+    $('dToggleDone').textContent = next ? '标记未完成' : '标记完成';
+    $('drawerTime').textContent = next ? '已完成' : '未完成';
+    patch(state.editing, { done: next }, { silent: true }).then(function () { load(); });
+  });
+
+  $('dDelete').addEventListener('click', function () {
+    if (!state.editing) return;
+    if (!confirm('删掉这个任务？')) return;
+    var id = state.editing;
+    api('api/tasks/' + id, { method: 'DELETE' }).then(function () {
+      closeDrawer();
+      toast('已删除');
+    }).catch(function (e) { toast(e.message); });
+  });
+
+  $('dSubAdd').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !state.editing) return;
+    var text = this.value.trim();
+    if (!text) return;
+    var t = findTask(state.editing);
+    var subs = (t.subtasks || []).slice();
+    subs.push({ id: Math.random().toString(16).slice(2, 10), text: text, done: false });
+    this.value = '';
+    patch(state.editing, { subtasks: subs }, { silent: true }).then(function (nt) {
+      t.subtasks = nt.subtasks;
+      renderSubtasks(t);
+    });
+  });
+
+  $('dSubs').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn || !state.editing) return;
+    var row = btn.closest('.sub-row');
+    var sid = row.dataset.sid;
+    var t = findTask(state.editing);
+    var subs = (t.subtasks || []).slice();
+    var i = subs.findIndex(function (s) { return s.id === sid; });
+    if (i === -1) return;
+
+    if (btn.dataset.act === 'subtoggle') {
+      subs[i].done = !subs[i].done;
+      patch(state.editing, { subtasks: subs }, { silent: true }).then(function (nt) {
+        t.subtasks = nt.subtasks;
+        renderSubtasks(t);
+      });
+    } else if (btn.dataset.act === 'subdel') {
+      subs.splice(i, 1);
+      patch(state.editing, { subtasks: subs }, { silent: true }).then(function (nt) {
+        t.subtasks = nt.subtasks;
+        renderSubtasks(t);
+      });
+    }
+  });
+
+  $('dSubs').addEventListener('change', function (e) {
+    var input = e.target.closest('[data-act="subtext"]');
+    if (!input || !state.editing) return;
+    var sid = input.closest('.sub-row').dataset.sid;
+    var t = findTask(state.editing);
+    var subs = (t.subtasks || []).slice();
+    var i = subs.findIndex(function (s) { return s.id === sid; });
+    if (i === -1) return;
+    subs[i].text = input.value;
+    patch(state.editing, { subtasks: subs }, { silent: true }).then(function (nt) { t.subtasks = nt.subtasks; });
+  });
+
+  $('loginBtn').addEventListener('click', doLogin);
+  $('pwdInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+
+  $('logoutBtn').addEventListener('click', function () {
+    api('api/logout', { method: 'POST' }).catch(function () {});
+    state.token = '';
+    localStorage.removeItem('tasks_token');
+    $('logoutBtn').style.display = 'none';
+    showLogin();
+  });
+
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('tasks_theme', t);
+  }
+  $('themeBtn').addEventListener('click', function () {
+    applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  var savedTheme = localStorage.getItem('tasks_theme');
+  if (savedTheme) applyTheme(savedTheme);
+  else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) applyTheme('dark');
+
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(layout, 120);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeDrawer();
+  });
+
+  if (state.token) {
+    $('logoutBtn').style.display = 'inline-flex';
+    load();
+  } else {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+node_modules/
+.workbuddy/
+.vercel/
+
+# 密钥与凭据，绝不入库
+deploy/id_ed25519
+deploy/id_ed25519.pub
+deploy/github_ed25519
+deploy/github_ed25519.pub
+deploy/task.mjs
+
+# 运行时数据（各站点的真实内容）
+tasks/data/
+moments/data/
+
+*.log
+.DS_Store
+Thumbs.db
+
+# 临时目录
+.c1/
+.s[0-9]*/
+.t[0-9]*/

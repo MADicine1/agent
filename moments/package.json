@@ -1,0 +1,10 @@
+{
+  "name": "moments",
+  "version": "1.0.0",
+  "private": true,
+  "description": "个人瞬间记录站",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

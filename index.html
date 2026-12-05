@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>任务墙</title>
+<meta name="description" content="便签墙式的待办清单：主线与支线分开摊开，优先级、子任务、完成率一眼看清。数据只存在你自己的浏览器里。">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="任务墙">
+<meta name="application-name" content="任务墙">
+<meta name="format-detection" content="telephone=no">
 <style>
   :root {
     --bg: #fbfaf7;
@@ -51,6 +64,9 @@
   }
   button { font: inherit; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px 140px; }
+
+  /* ——— PWA：装到桌面后（standalone）适配刘海屏与底部手势条 ——— */
+  .icon-btn[hidden] { display: none; }
 
   header.top {
     padding: 48px 0 22px;
@@ -339,22 +355,6 @@
   }
   .ghost-btn:hover { color: var(--text); border-color: var(--muted); }
 
-  .login-mask {
-    position: fixed; inset: 0; background: var(--bg);
-    display: none; align-items: center; justify-content: center; padding: 24px; z-index: 80;
-  }
-  .login-mask.on { display: flex; }
-  .login-box { width: 100%; max-width: 320px; text-align: center; }
-  .login-box h2 { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
-  .login-box p { font-size: 13px; color: var(--muted); margin: 0 0 20px; }
-  .login-box input {
-    width: 100%; border: 1px solid var(--line); border-radius: 10px;
-    background: var(--surface); color: var(--text); font: inherit; font-size: 14px;
-    padding: 11px 14px; outline: none; margin-bottom: 12px; text-align: center;
-  }
-  .login-box input:focus { border-color: var(--accent); }
-  .login-box .primary-btn { width: 100%; padding: 10px 0; }
-
   .toast {
     position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 14px);
     background: var(--text); color: var(--bg); font-size: 13px;
@@ -372,6 +372,22 @@
     .search input { width: 90px; }
     .drawer { width: 100%; }
   }
+
+  /* ——— PWA：装到桌面后（standalone）适配刘海屏与底部手势条 ——— */
+  @media (display-mode: standalone), (display-mode: minimal-ui) {
+    .wrap {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(120px + env(safe-area-inset-bottom));
+    }
+    header.top { padding-top: 22px; }
+    .toast { bottom: calc(32px + env(safe-area-inset-bottom)); }
+  }
+  @media (display-mode: standalone) and (max-width: 620px) {
+    .wrap {
+      padding-left: calc(16px + env(safe-area-inset-left));
+      padding-right: calc(16px + env(safe-area-inset-right));
+    }
+  }
 </style>
 </head>
 <body>
@@ -384,6 +400,9 @@
     <div class="tools">
       <button class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换主题">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon-btn" id="installBtn" hidden title="安装到桌面" aria-label="安装到桌面">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="3.5"/><path d="M12 7v6"/><path d="M9 10.2l3 3 3-3"/><path d="M9.5 17.2h5"/></svg>
       </button>
       <button class="icon-btn" id="exportBtn" title="导出备份" aria-label="导出备份">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
@@ -486,15 +505,6 @@
     </div>
   </div>
 </aside>
-
-<div class="login-mask" id="loginMask">
-  <div class="login-box">
-    <h2>任务墙</h2>
-    <p>输入密码进入</p>
-    <input type="password" id="pwdInput" placeholder="密码" autocomplete="current-password">
-    <button class="primary-btn" id="loginBtn">进入</button>
-  </div>
-</div>
 
 <div class="toast" id="toast"></div>
 
@@ -1067,22 +1077,6 @@
     }, 500);
   }
 
-  function showLogin() {
-  }
-
-  function doLogin() {
-    var pwd = $('pwdInput').value;
-    if (!pwd) return;
-    api('api/login', { method: 'POST', body: { password: pwd } }).then(function (r) {
-      state.token = r.token;
-      localStorage.setItem('tasks_token', r.token);
-      $('loginMask').classList.remove('on');
-      $('pwdInput').value = '';
-      $('logoutBtn').style.display = 'inline-flex';
-      load();
-    }).catch(function (e) { toast(e.message); });
-  }
-
   $('quickInput').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); createTask(this.value); }
   });
@@ -1268,9 +1262,6 @@
     patch(state.editing, { subtasks: subs }, { silent: true }).then(function (nt) { t.subtasks = nt.subtasks; });
   });
 
-  $('loginBtn').addEventListener('click', doLogin);
-  $('pwdInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
-
   $('exportBtn').addEventListener('click', exportData);
   $('importBtn').addEventListener('click', function () { $('importFile').click(); });
   $('importFile').addEventListener('change', function () {
@@ -1299,6 +1290,80 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeDrawer();
   });
+
+  /* ——— PWA：注册 Service Worker + 安装到桌面 ——— */
+  (function pwa() {
+    var standalone = window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    var installBtn = $('installBtn');
+    var deferred = null;
+
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').then(function (reg) {
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            reg.waiting.postMessage('SKIP_WAITING');
+          }
+          reg.addEventListener('updatefound', function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                toast('已经更新，下次打开就是新版');
+              }
+            });
+          });
+        }).catch(function () {
+          // 不支持或环境不允许（比如 http 页面）时静默跳过，页面功能不受影响
+        });
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferred = e;
+      if (!standalone) installBtn.hidden = false;
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', function () {
+        if (!deferred) { toast('用浏览器菜单里的「添加到主屏幕」也可以'); return; }
+        deferred.prompt();
+        deferred.userChoice.then(function (r) {
+          if (r && r.outcome === 'accepted') {
+            installBtn.hidden = true;
+            toast('装好了，去桌面找它');
+          }
+          deferred = null;
+        });
+      });
+    }
+
+    window.addEventListener('appinstalled', function () {
+      installBtn.hidden = true;
+      deferred = null;
+      toast('装好了，去桌面找它');
+    });
+
+    // iPhone / iPad 没有自动安装入口，提示一次手势路径
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPad|iPhone|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS && !standalone && !localStorage.getItem('tasks_ios_tip')) {
+      setTimeout(function () {
+        toast('点底部「分享」→「添加到主屏幕」，就能当 App 用');
+        localStorage.setItem('tasks_ios_tip', '1');
+      }, 2600);
+    }
+
+    // manifest 里的「加一件事」快捷方式
+    if (/[?&]action=new(&|$)/.test(location.search)) {
+      setTimeout(function () {
+        var q = $('quickInput');
+        if (q) q.focus();
+      }, 320);
+    }
+  })();
 
   importFromHash();
   load();

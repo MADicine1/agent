@@ -28,3 +28,7 @@ moments/
 deploy/
 _seed.html
 _test.html
+
+# 本地预览与临时校验文件
+.preview-*.png
+.tmp_check.js
